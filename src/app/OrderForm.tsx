@@ -6,7 +6,7 @@ import styles from "./marusho.module.css";
 /** マルショーのWhatsApp番号(+81 80-8913-5569) */
 const MARUSHO_WA = "818089135569";
 
-type Category = "dinner" | "drinks";
+type Category = "breakfast" | "dinner" | "drinks";
 
 type Item = {
   id: string;
@@ -17,8 +17,9 @@ type Item = {
   price: number;
 };
 
-/** メニュー(2026-09 のマルショー配達メニュー画像より) */
+/** メニュー(2026-09 のマルショー配達メニュー画像より。朝食は 2026-12-11 社長指示でPDFメニューの「朝ごはん/Breakfast セット」を追加) */
 const ITEMS: Item[] = [
+  { id: "breakfast", category: "breakfast", en: "Breakfast set", ja: "朝ごはんセット", note: "Sandwich, corn soup, yogurt & cut fruit", price: 1500 },
   { id: "katsudon", category: "dinner", en: "Katsudon rice bowl", ja: "カツ丼", note: "Rice topped with crispy pork cutlet, egg and onion", price: 2000 },
   { id: "katsucurry", category: "dinner", en: "Katsu curry", ja: "カレーカツ", note: "Pork cutlet curry", price: 2000 },
   { id: "karaage", category: "dinner", en: "Fried chicken (karaage)", ja: "唐揚げ", price: 2000 },
@@ -38,6 +39,7 @@ const ITEMS: Item[] = [
 ];
 
 const SECTIONS: { key: Category; en: string; ja: string }[] = [
+  { key: "breakfast", en: "Breakfast (next morning)", ja: "朝食（翌朝）" },
   { key: "dinner", en: "Dinner", ja: "夕食" },
   { key: "drinks", en: "Drinks", ja: "飲み物" },
 ];
@@ -94,6 +96,8 @@ export default function OrderForm() {
   const [errors, setErrors] = useState<string[]>([]);
 
   const chosen = ITEMS.filter((it) => (qty[it.id] ?? 0) > 0);
+  const hasEvening = chosen.some((it) => it.category !== "breakfast");
+  const hasBreakfast = chosen.some((it) => it.category === "breakfast");
   const total = chosen.reduce((s, it) => s + it.price * qty[it.id], 0);
   const minDate = useMemo(todayJst, []);
 
@@ -116,7 +120,8 @@ export default function OrderForm() {
       `Place / 配達先: ${place}`,
       `Name / 名前: ${name.trim()}`,
       `Date / 日付: ${d.en} / ${d.ja}`,
-      `Delivery time / 配達時間: ${time}`,
+      ...(hasEvening ? [`Delivery time / 配達時間: ${time}`] : []),
+      ...(hasBreakfast ? [`Breakfast: for the next morning — please tell me when you can deliver / 朝食は翌朝分です。お届けの時間を教えてください`] : []),
     ];
 
     for (const sec of SECTIONS) {
@@ -140,7 +145,7 @@ export default function OrderForm() {
     if (!place) errs.push("Please choose where you are staying.");
     if (!date) errs.push("Please choose the date.");
     else if (date < minDate) errs.push("The date is in the past.");
-    if (!time) errs.push("Please choose the delivery time.");
+    if (hasEvening && !time) errs.push("Please choose the delivery time.");
     if (!name.trim()) errs.push("Please enter your name.");
     setErrors(errs);
     if (errs.length) {
@@ -233,7 +238,7 @@ export default function OrderForm() {
             />
           </label>
           <label>
-            <span>Delivery time / 配達時間</span>
+            <span>Dinner delivery time / 夕食の配達時間{hasEvening ? "" : " (not needed for breakfast only)"}</span>
             <select value={time} onChange={(e) => edit(setTime)(e.target.value)}>
               <option value="">Choose…</option>
               {DINNER_TIMES.map((t) => (
